@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-config
+  namespace: production
+  labels:
+    app.kubernetes.io/part-of: nexora
+data:
+  DB_HOST: "postgres-service"
+  DB_PORT: "5432"
+  DB_NAME: "userdb"
+  DB_USER: "nexora_user"
+  POSTGRES_DB: "userdb"
+  POSTGRES_USER: "postgres"
+  LOG_LEVEL: "INFO"
+  # Loopback-only HTTP lab. Set true and terminate TLS before external use.
+  COOKIE_SECURE: "false"
