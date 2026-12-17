@@ -25,5 +25,7 @@ public class User {
     public LocalDateTime getCreatedAt(){return createdAt;} public void setCreatedAt(LocalDateTime v){createdAt=v;}
     public LocalDateTime getUpdatedAt(){return updatedAt;} public void setUpdatedAt(LocalDateTime v){updatedAt=v;}
     public boolean isActive(){return "ACTIVE".equals(status);}
+    public boolean isEmployee(){return "EMPLOYEE".equals(role)||"USER".equals(role);}
+    public String getPortal(){return isEmployee()?"EMPLOYEE":role;}
     public boolean isAdmin(){return "ADMIN".equals(role);}
 }

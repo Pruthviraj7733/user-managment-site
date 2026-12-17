@@ -16,6 +16,7 @@ public final class DatabaseConnection {
         String database = required("DB_NAME");
         HikariConfig config = new HikariConfig();
         config.setPoolName("NexoraPool");
+        config.setConnectionInitSql("SET TIME ZONE 'UTC'");
         config.setJdbcUrl("jdbc:postgresql://" + host + ":" + port + "/" + database + "?connectTimeout=5&socketTimeout=30&tcpKeepAlive=true");
         config.setDriverClassName("org.postgresql.Driver");
         config.setUsername(required("DB_USER"));

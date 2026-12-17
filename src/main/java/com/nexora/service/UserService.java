@@ -34,7 +34,7 @@ public class UserService {
     public long getTotalUsers()throws SQLException{return dao.countUsers();}
     public long getActiveUsers()throws SQLException{return dao.countUsersByStatus("ACTIVE");}
     public long getInactiveUsers()throws SQLException{return dao.countUsersByStatus("INACTIVE");}
-    private void validate(String name,String email,String role,String status){
+    static void validate(String name,String email,String role,String status){
         if(!ValidationUtil.isValidName(name))throw new IllegalArgumentException("Name must contain 2 to 100 characters");
         if(!ValidationUtil.isValidEmail(email))throw new IllegalArgumentException("Invalid email");
         if(!ValidationUtil.isValidRole(role))throw new IllegalArgumentException("Invalid role");

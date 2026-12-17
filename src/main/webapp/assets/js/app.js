@@ -39,3 +39,11 @@ document.addEventListener("DOMContentLoaded", () => {
     setTimeout(()=>URL.revokeObjectURL(url),1000);
   });
 });
+
+const links = [...document.querySelectorAll("nav a")];
+for (const link of links) {
+  if (location.pathname === link.pathname || location.pathname.startsWith(link.pathname + "/")) {
+    link.setAttribute("aria-current", "page");
+    link.parentElement.scrollLeft = Math.max(0, link.offsetLeft - 24);
+  }
+}

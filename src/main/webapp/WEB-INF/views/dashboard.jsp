@@ -1,18 +1,34 @@
-<%@ page contentType="text/html;charset=UTF-8" %>
+<%@ page contentType="text/html;charset=UTF-8" session="false" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
-<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Dashboard | Nexora</title><link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/style.css"></head>
-<body><header class="topbar"><a class="brand" href="${pageContext.request.contextPath}/dashboard"><span class="brand-icon">N</span> NEXORA</a>
-<nav><a class="active" href="${pageContext.request.contextPath}/dashboard">Dashboard</a>
-<c:if test="${currentUser.admin}"><a href="${pageContext.request.contextPath}/users">Users</a></c:if>
-<a href="${pageContext.request.contextPath}/settings">Settings</a>
-<form method="post" action="${pageContext.request.contextPath}/logout"><input type="hidden" name="csrf" value="${csrf}"><button type="submit" class="link-button">Sign out</button></form></nav></header>
-<main class="content"><div class="page-head"><div><p class="eyebrow">OVERVIEW</p><h1>Dashboard</h1><p class="muted">Welcome back, <c:out value="${currentUser.name}"/>.</p></div><span class="pill"><c:out value="${currentUser.role}"/></span></div>
+<c:set var="title" value="Dashboard"/>
+<%@ include file="header.jspf" %>
+<div class="row intro"><div><p class="eyebrow">Dashboard</p>
+<h1>Welcome back, <c:out value="${currentUser.name}"/></h1><p class="muted">${dateLabel}</p></div>
+<c:if test="${admin or access.has('people')}"><a class="button" href="${base}${directory}/create">+ ${admin?'Add account':'Onboard employee'}</a></c:if>
+</div>
+<c:choose><c:when test="${employee}">
 <section class="stats">
-<article class="stat"><span>Total users</span><strong><c:out value="${total}"/></strong><small>All accounts</small></article>
-<article class="stat"><span>Active users</span><strong><c:out value="${active}"/></strong><small>Enabled accounts</small></article>
-<article class="stat"><span>Inactive users</span><strong><c:out value="${inactive}"/></strong><small>Disabled accounts</small></article></section>
-<section class="panel"><div class="panel-head"><div><p class="eyebrow">INFRASTRUCTURE</p><h2>Runtime information</h2></div><span class="pill green">Database connected</span></div>
-<div class="details"><div><span>Serving Pod</span><strong><c:out value="${hostname}"/></strong></div><div><span>Application version</span><strong>1.0.0</strong></div><div><span>Database</span><strong>PostgreSQL</strong></div><div><span>Deployment</span><strong>Kubernetes</strong></div></div></section>
-<c:if test="${currentUser.admin}"><section class="panel"><h2>Quick actions</h2><p class="muted">Manage members and their access.</p><a class="button primary" href="${pageContext.request.contextPath}/users/create">Add new user</a> <a class="button secondary" href="${pageContext.request.contextPath}/users">View all users</a></section></c:if>
-</main></body></html>
+<article class="stat"><span>Hours this week</span><strong>${shift.hours}</strong><small>Since Monday · UTC</small></article>
+<article class="stat"><span>Leave available</span><strong>${profile.leave_days}</strong><small>Calendar days</small></article>
+<article class="stat"><span>Reporting manager</span><h2><c:out value="${profile.manager}" default="Unassigned"/></h2><small><c:out value="${profile.department}" default="No department"/></small></article>
+</section>
+<section class="panel"><%@ include file="clock.jspf" %></section>
+<section class="panel"><div class="row"><h2>Recent leave</h2><a href="${base}/leave">My leave →</a></div>
+<c:forEach var="item" items="${recent}"><div class="line">${item.first_day} – ${item.last_day} · ${item.days} days <span class="pill ${item.state}">${item.state}</span></div></c:forEach>
+<c:if test="${empty recent}"><p class="muted">You have no leave requests.</p></c:if></section>
+</c:when><c:otherwise>
+<section class="stats">
+<article class="stat"><span>Total ${admin?'users':'employees'}</span><strong>${stats.total}</strong><small>All accounts</small></article>
+<article class="stat"><span>Active</span><strong>${stats.active}</strong><small>Enabled accounts</small></article>
+<article class="stat"><span>Inactive</span><strong>${stats.inactive}</strong><small>Disabled accounts</small></article>
+</section>
+<section class="panel"><h2>Quick actions</h2>
+<c:if test="${admin or access.has('people')}"><a class="line" href="${base}${directory}">Manage team members <span>→</span></a></c:if>
+<c:if test="${admin or access.has('time')}"><a class="line" href="${base}/attendance">View attendance <span>→</span></a></c:if>
+<c:if test="${access.has('review')}"><a class="line" href="${base}/leave">Review leave and balances <span>→</span></a></c:if>
+<c:if test="${admin}"><a class="line" href="${base}/permissions">Manage role permissions <span>→</span></a></c:if>
+<a class="line" href="${base}/activity">Check login activity <span>→</span></a></section>
+<c:if test="${admin}"><section class="panel"><div class="row"><h2>Runtime information</h2><span class="pill ACTIVE">Database connected</span></div>
+<p class="muted">Serving Pod · <c:out value="${hostname}"/> &nbsp; / &nbsp; Nexora HRMS 2.0.0 &nbsp; / &nbsp; PostgreSQL</p></section></c:if>
+</c:otherwise></c:choose>
+</main></div></body></html>

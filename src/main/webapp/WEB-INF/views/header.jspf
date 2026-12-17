@@ -1,0 +1,43 @@
+<%@ page pageEncoding="UTF-8" %>
+<c:set var="base" value="${pageContext.request.contextPath}"/>
+<c:set var="admin" value="${currentUser.admin}"/>
+<c:set var="employee" value="${currentUser.employee}"/>
+<!doctype html>
+<html lang="en"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${title} | Nexora HRMS</title>
+<link rel="stylesheet" href="${base}/assets/css/style.css">
+<script defer src="${base}/assets/js/app.js"></script>
+</head><body>
+<aside>
+<a class="brand" href="${base}/dashboard"><span class="brand-icon">N</span>Nexora <small>HRMS</small></a>
+<nav aria-label="Portal">
+<p class="eyebrow">Workspace</p>
+
+<a href="${base}/dashboard"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z"/></svg>Dashboard</a>
+<c:if test="${admin or access.has('people')}">
+<a href="${base}${directory}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21v-2a6 5 0 0 1 12 0v2 M9 11a4 4 0 1 1 0-8 4 4 0 0 1 0 8 M16 4q6 3 0 7 M17 14q5 1 4 7"/></svg>${admin?'Team members':'Employees'}</a></c:if>
+<c:if test="${admin or access.has('organization')}">
+<a href="${base}/organization"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v5H9z M2 16h7v5H2z M15 16h7v5h-7z M12 8v4 M5 16v-4h14v4"/></svg>Organization</a></c:if>
+<c:if test="${admin}">
+<a href="${base}/permissions"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6z M8 12l3 3 5-6"/></svg>Permissions</a></c:if>
+<c:if test="${employee or admin or access.has('time')}">
+<a href="${base}/attendance"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 .01 0 M12 6v6l4 2"/></svg>Attendance</a></c:if>
+<c:if test="${employee or access.has('review')}">
+<a href="${base}/leave"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v16H3z M3 10h18 M7 3v4 M17 3v4 M8 15l3 3 5-5"/></svg>${employee?'My leave':'Leave requests'}</a></c:if>
+<c:if test="${access.has('reports')}">
+<a href="${base}/reports"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18 M6 16V9 M12 16V3 M18 16v-5"/></svg>Reports</a></c:if>
+<p class="eyebrow">Account</p>
+
+<a href="${base}/activity"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg>Login history</a>
+<c:if test="${admin}">
+<a href="${base}/audit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h11l4 4v14H5z M9 10h7 M9 14h7 M9 18h4"/></svg>Audit log</a></c:if>
+
+<a href="${base}/settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21a8 6 0 0 1 16 0 M12 12a5 5 0 1 1 .01 0"/></svg>Profile &amp; security</a>
+</nav></aside>
+<div class="shell">
+<header><span class="portal">${admin?'Admin':(employee?'Employee':'HR')} portal</span>
+<a href="${base}/settings" class="identity"><span class="avatar"><c:out value="${currentUser.name.substring(0,1)}"/></span>
+<span><c:out value="${currentUser.name}"/></span></a>
+<form method="post" action="${base}/logout"><input type="hidden" name="csrf" value="${csrf}"><button class="link-button">Sign out</button></form></header>
+<main class="content">

@@ -1,0 +1,9 @@
+<%@ page pageEncoding="UTF-8" %>
+<div class="row">
+<div><h2>${shift.working?'Clocked in':(shift.today?'Shift complete':'Ready to start?')}</h2>
+<span class="muted">One shift per day · UTC</span></div>
+<c:if test="${access.has('clock') and (shift.working or not shift.today)}">
+<form method="post" action="${base}/attendance">
+<input type="hidden" name="csrf" value="${csrf}">
+<button name="action" value="${shift.working?'out':'in'}">Clock ${shift.working?'out':'in'}</button>
+</form></c:if></div>

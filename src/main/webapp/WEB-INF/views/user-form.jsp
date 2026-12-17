@@ -1,14 +1,27 @@
-<%@ page contentType="text/html;charset=UTF-8" %>
+<%@ page contentType="text/html;charset=UTF-8" session="false" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
-<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Manage user | Nexora</title><link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/style.css"></head>
-<body><header class="topbar"><a class="brand" href="${pageContext.request.contextPath}/dashboard"><span class="brand-icon">N</span> NEXORA</a><nav><a href="${pageContext.request.contextPath}/dashboard">Dashboard</a><a class="active" href="${pageContext.request.contextPath}/users">Users</a><a href="${pageContext.request.contextPath}/settings">Settings</a><form method="post" action="${pageContext.request.contextPath}/logout"><input type="hidden" name="csrf" value="${csrf}"><button class="link-button">Sign out</button></form></nav></header>
-<main class="content narrow"><p class="eyebrow">TEAM MANAGEMENT</p><h1>${empty user ? 'Create new user' : 'Edit user'}</h1>
-<section class="panel"><form method="post" action="${pageContext.request.contextPath}/users/${empty user ? 'create' : 'edit'}">
+<c:set var="title" value="${empty user?'New account':'Edit account'}"/>
+<%@ include file="header.jspf" %>
+<h1>${title}</h1>
+<form class="panel" method="post" action="${base}${directory}/${empty user?'create':'edit'}">
 <input type="hidden" name="csrf" value="${csrf}"><input type="hidden" name="id" value="${user.id}">
-<label for="name">Full name</label><input id="name" name="name" required minlength="2" maxlength="100" value="<c:out value='${user.name}'/>">
-<label for="email">Email address</label><input id="email" type="email" name="email" required maxlength="255" value="<c:out value='${user.email}'/>">
-<c:if test="${empty user}"><label for="password">Initial password</label><input id="password" type="password" name="password" required minlength="12" autocomplete="new-password"><p class="hint">Use at least 12 characters. Share credentials securely.</p></c:if>
-<label for="role">Role</label><select id="role" name="role"><option value="USER" ${user.role eq 'USER' ? 'selected' : ''}>User</option><option value="ADMIN" ${user.role eq 'ADMIN' ? 'selected' : ''}>Administrator</option></select>
-<label for="status">Status</label><select id="status" name="status"><option value="ACTIVE" ${user.status eq 'ACTIVE' ? 'selected' : ''}>Active</option><option value="INACTIVE" ${user.status eq 'INACTIVE' ? 'selected' : ''}>Inactive</option></select>
-<div class="actions"><button type="submit" class="button primary">Save user</button><a class="button secondary" href="${pageContext.request.contextPath}/users">Cancel</a></div>
-</form></section></main></body></html>
+<h2>Account details</h2><div class="grid">
+<label>Full name<input name="name" required minlength="2" maxlength="100" value="<c:out value='${user.name}'/>"></label>
+<label>Work email<input type="email" name="email" required maxlength="255" value="<c:out value='${user.email}'/>"></label>
+<c:if test="${empty user}"><label>Initial password<input type="password" name="password" required minlength="12" autocomplete="new-password" placeholder="At least 12 characters"></label></c:if>
+<label>Role<select name="role"><option value="${user.role eq 'USER'?'USER':'EMPLOYEE'}">Employee</option>
+<c:if test="${admin}"><option value="HR" ${user.role eq 'HR'?'selected':''}>HR</option><option value="ADMIN" ${user.role eq 'ADMIN'?'selected':''}>Administrator</option></c:if></select></label>
+<label>Account status<select name="status"><option value="ACTIVE">Active</option><option value="INACTIVE" ${user.status eq 'INACTIVE'?'selected':''}>Inactive · offboard</option></select></label>
+<label>Start date<input name="joined" type="date" value="${user.joined_on}"></label>
+<c:if test="${not empty user.ended_on}"><p>Offboarded ${user.ended_on}</p></c:if></div>
+<h2>Employment and contact</h2><div class="grid">
+<label>Department<select name="department"><option value="">Unassigned</option><c:forEach items="${departments}" var="d">
+<option value="${d.id}" ${user.department_id eq d.id?'selected':''}><c:out value="${d.name}"/></option></c:forEach></select></label>
+<label>Designation<select name="designation"><option value="">Unassigned</option><c:forEach items="${designations}" var="d">
+<option value="${d.id}" ${user.designation_id eq d.id?'selected':''}><c:out value="${d.name}"/></option></c:forEach></select></label>
+<label>Reporting manager<select name="manager"><option value="">Unassigned</option><c:forEach items="${managers}" var="m">
+<c:if test="${user.id ne m.id}"><option value="${m.id}" ${user.manager_id eq m.id?'selected':''}><c:out value="${m.name}"/> #${m.id}</option></c:if></c:forEach></select></label>
+<label>Phone<input name="phone" maxlength="32" value="<c:out value='${user.phone}'/>"></label>
+<label>Address<input name="address" maxlength="250" value="<c:out value='${user.address}'/>"></label></div>
+<div class="actions"><button>Save account</button><a href="${base}${directory}">Cancel</a></div></form>
+</main></div></body></html>
