@@ -16,7 +16,8 @@ RUN groupadd -g 10001 appuser && useradd -u 10001 -g 10001 -M -s /usr/sbin/nolog
 RUN rm -rf /usr/local/tomcat/webapps/*
 COPY --from=builder /build/target/nexora.war /usr/local/tomcat/webapps/ROOT.war
 RUN mkdir -p /opt/nexora && cd /opt/nexora && unzip -q /usr/local/tomcat/webapps/ROOT.war && \
-    chown -R 10001:10001 /opt/nexora /usr/local/tomcat/logs /usr/local/tomcat/temp /usr/local/tomcat/work /usr/local/tomcat/webapps
+    mkdir -p /usr/local/tomcat/conf/Catalina/localhost && \
+    chown -R 10001:10001 /usr/local/tomcat/conf/Catalina /opt/nexora /usr/local/tomcat/logs /usr/local/tomcat/temp /usr/local/tomcat/work /usr/local/tomcat/webapps
 WORKDIR /usr/local/tomcat
 USER 10001:10001
 EXPOSE 8080

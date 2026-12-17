@@ -33,7 +33,7 @@ jobs:
           adminpw="$(openssl rand -hex 24)"
           printf 'POSTGRES_PASSWORD=%s\nDB_PASSWORD=%s\nADMIN_EMAIL=admin@example.com\nADMIN_PASSWORD=%s\n' "$dbpw" "$apppw" "$adminpw" > .env
           chmod 600 .env
-          trap 'docker compose ps -a; docker compose logs --no-color --tail=80; docker compose down -v --remove-orphans' EXIT
+          trap 'docker compose ps -a; docker compose logs --no-color --tail=80; docker compose exec -T web sh -c "for f in /usr/local/tomcat/logs/localhost.*.log; do [ -f \"\$f\" ] && tail -n 80 \"\$f\"; done" || true; docker compose down -v --remove-orphans' EXIT
           docker compose config --quiet
           docker compose up -d --no-build
           for attempt in {1..30}; do
