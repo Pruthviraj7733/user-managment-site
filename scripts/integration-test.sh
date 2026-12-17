@@ -66,7 +66,17 @@ echo "[7] Delete disposable test account"
 USERS_HTML="$(curl -fsS -b "$ADMIN_COOKIES" "$BASE_URL/users")"
 ADMIN_CSRF="$(printf '%s' "$USERS_HTML" | csrf_from_page)"
 # Find the row holding the unique email and extract the edit link's numeric id.
-USER_ID="$(printf '%s' "$USERS_HTML" | grep -F "$USER_EMAIL" | sed -n 's/.*users\/edit?id=\([0-9][0-9]*\).*/\1/p' | head -1)"
+USER_ID="$(printf '%s' "$USERS_HTML" | awk -v email="$USER_EMAIL" '
+  BEGIN { RS="</tr>" }
+  index($0,email) {
+    if (match($0, /users\/edit\?id=[0-9]+/)) {
+      link=substr($0,RSTART,RLENGTH)
+      sub(/^.*=/,"",link)
+      print link
+      exit
+    }
+  }
+')"
 [[ -n "$USER_ID" ]] || { echo "Created user ID missing from directory" >&2; exit 1; }
 DELETE_CODE="$(curl -sS -o /dev/null -w '%{http_code}' -b "$ADMIN_COOKIES" -c "$ADMIN_COOKIES" \
     --data-urlencode "csrf=$ADMIN_CSRF" --data-urlencode "id=$USER_ID" "$BASE_URL/users/delete")"
