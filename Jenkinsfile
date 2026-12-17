@@ -9,14 +9,14 @@ pipeline {
   }
   environment {
     APP_NAME = 'nexora-app'
-    IMAGE_VERSION = "1.0.${BUILD_NUMBER}"
+    IMAGE_VERSION = "2.0.${BUILD_NUMBER}"
   }
   stages {
     stage('Checkout') {
       steps { checkout scm }
     }
     stage('Verify Tools') {
-      steps { sh 'java -version && mvn -version && docker version' }
+      steps { sh 'java -version && mvn -version && docker version && docker compose version && python3 --version' }
     }
     stage('Build and Unit Tests') {
       steps { sh 'mvn -B -ntp clean verify' }
@@ -32,6 +32,9 @@ pipeline {
     }
     stage('Inspect Image') {
       steps { sh 'docker image inspect "$APP_NAME:$IMAGE_VERSION" && docker run --rm --entrypoint id "$APP_NAME:$IMAGE_VERSION"' }
+    }
+    stage('HRMS integration') {
+      steps { sh 'bash scripts/ci-test.sh "$APP_NAME:$IMAGE_VERSION"' }
     }
   }
   post { success { echo 'Nexora build succeeded.' } failure { echo 'Nexora build failed. Inspect stage logs.' } cleanup { deleteDir() } }

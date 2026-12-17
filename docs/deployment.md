@@ -4,10 +4,10 @@ This guide assumes an **isolated practice environment**. Review all commands bef
 
 ## A. Preparation
 
-Prerequisites: Git, Docker Engine and Docker Compose v2. For Kubernetes additionally install kind and kubectl and ensure a working default StorageClass. See the installation links in [README](../README.md).
+Prerequisites: Git, Docker Engine and Docker Compose v2. For Kubernetes additionally install kind and kubectl and ensure a working default StorageClass. See [installation instructions](../README.md).
 
 ```bash
-git clone -b feature/nexora-complete-lab https://github.com/Pruthviraj7733/user-managment-site.git
+git clone -b main https://github.com/Pruthviraj7733/user-managment-site.git
 cd user-managment-site
 docker version
 docker compose version
@@ -20,6 +20,7 @@ If your original checkout contains unpushed local work, use a separate directory
 ## B. Fast Docker-only end-to-end test
 
 ```bash
+chmod a+r database/init.sql
 umask 077
 cp .env.example .env
 chmod 600 .env
@@ -30,7 +31,7 @@ Edit: `POSTGRES_PASSWORD`, `DB_PASSWORD`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`. Use d
 
 ```bash
 docker compose config --quiet
-docker compose up -d --build
+docker compose up -d --build --wait
 docker compose ps -a
 docker compose logs --tail=80 migrate
 docker compose logs --tail=80 web
@@ -73,7 +74,7 @@ Check enough RAM/CPU/disk and any existing workloads before running. Default sin
 bash scripts/build.sh
 ```
 
-This builds `nexora-app:1.0.0` with embedded Maven tests and loads the image into the cluster's node container image stores.
+This builds `nexora-app:2.0.0` with embedded Maven tests and loads the image into the cluster's node container image stores.
 
 ### Create local Kubernetes Secret
 
@@ -116,7 +117,7 @@ From the host or SSH-tunneled laptop, open `http://localhost:8080`. Do not run D
 ### Manual test matrix
 
 1. Login with initial administrator; wrong password must fail.
-2. Create another USER and ADMIN, edit their details, set INACTIVE, verify authentication denied.
+2. Create an employee, HR manager and another administrator, edit their details, set INACTIVE, verify authentication denied.
 3. Test standard-user request to `/users` is forbidden.
 4. Submit a POST without valid CSRF token; verify 403.
 5. Check both Java Pods and failover by deleting one Pod (Deployment recreates it).

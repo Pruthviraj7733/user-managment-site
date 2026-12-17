@@ -1,270 +1,140 @@
-# NEXORA — User Management Portal
+# Nexora HRMS
 
-**Java 21 • Jakarta Servlet 6 • Tomcat 10.1 • PostgreSQL 17 • Maven • Docker • Kubernetes • KIND • Jenkins**
+Nexora HRMS is a Java 21 employee management application for administrators, HR staff and employees. It ships as a Maven WAR for Tomcat 10.1 with JSP, Jakarta Servlet 6, JSTL and PostgreSQL 17.
 
-Nexora is a three-tier, production-style user-management learning application designed to demonstrate the **full lifecycle of a Java workload**: development, secure authentication, database schema migrations, container builds, orchestration, readiness checks, persistent storage, observability, deployment, rollback and troubleshooting.
+## Portals
 
-> **Status:** Source implementation and deployment recipes are provided. This is a **learning environment**, not an independently certified zero-defect or production-secure application. Run the tests and browser checks below before relying on it. Kubernetes uses **one PostgreSQL replica** (not HA). All credentials are local-only placeholders, never committed.
+Sign in at `/login`. The server selects the dashboard and navigation from the account role. Each protected request checks the active account and permissions again.
 
-## 1. Features
+| Portal | Responsibilities |
+| --- | --- |
+| Admin | Create, edit, activate, deactivate and delete accounts. Assign roles, configure role permissions, maintain departments and designations, search and export the directory, inspect attendance, login events and the audit log. |
+| HR | Onboard and offboard employees, update employment and contact details, assign managers, manage organization data, correct hours, review leave, set balances and download CSV reports. |
+| Employee | View a personal dashboard, clock in and out, review hours, apply for leave, track decisions, check login history, edit phone and address and change password. |
 
-| Feature | Implementation |
-|---|---|
-| Login/logout | BCrypt-verified passwords, random 256-bit session tokens |
-| Shared sessions | SHA-256 session-token hashes in PostgreSQL; supports multiple app Pods |
-| Admin portal | Create, list, update and delete users |
-| Roles | ADMIN / USER; authorization checked on every request |
-| Account state | ACTIVE / INACTIVE; inactive users cannot sign in |
-| Dashboard | Total, active, inactive users; serving Pod hostname |
-| Account settings | Profile display, password change and session revocation |
-| User directory | Client-side search, role/status filters, CSV export |
-| Security | Prepared statements, input validation, CSRF tokens, HttpOnly SameSite cookies, non-root container |
-| Operations | Liveness/startup/readiness probes, HPA/PDB examples, app logging |
-| Persistence | PostgreSQL PVC; Flyway versioned database migrations |
+All roles have personal settings, password management and login history. Changing a password revokes all sessions. Existing `USER` records retain their IDs and credentials and use the Employee portal. New accounts use `EMPLOYEE`, `HR` or `ADMIN`.
 
-## 2. Three-tier architecture
+### First session
 
-```text
-                Browser / UI (HTML, JSP, CSS, JS)
-                              |
-                  localhost:8080 over SSH tunnel
-                              |
-                    [Optional Ingress/Gateway]
-                              |
-                     nexora-service :80
-                       /             \
-                 Java Pod 1         Java Pod 2
-                 Tomcat :8080       Tomcat :8080
-                       \             /
-                        \           /
-                   postgres-service :5432
-                             |
-                       PostgreSQL 17
-                             |
-                       postgres-pvc (2Gi)
-```
+1. Sign in as the bootstrap administrator. Add departments and designations under **Organization**.
+2. In **Team members**, create an active HR account. Provide the initial password securely. **Permissions** controls HR and employee capabilities across each role. Administrator access is fixed.
+3. As HR, use **Employees → Onboard employee**. Enter the start date, department, designation and reporting manager. Use **Leave requests** to adjust the employee's available days.
+4. As the employee, change the initial password, sign in again and clock in from **Dashboard**. Submit a request from **My leave**. HR can approve or reject each pending request once.
+5. To offboard, HR edits the employee and selects **Inactive**. This ends open shifts, revokes sessions and clears their direct reports' manager assignment. Reactivation restores login access. Admin deletion is permanent. Use deactivation to retain the linked personnel history.
 
-Java internal request path: **HTTP request → CSRF Filter → Authentication Filter → Servlet Controller → Service (business logic) → DAO (prepared JDBC) → HikariCP → PostgreSQL**. Shared database sessions mean load balancing requires no sticky sessions.
+### Working time and leave policy
 
-### Containers and infrastructure
+- Time and dates use UTC. A shift belongs to its clock-in date and can cross midnight. Employees may start one shift per date and have one open shift at a time. Weekly hours include the open shift and count shifts starting since Monday.
+- HR can add or replace a completed shift by employee and start date. Corrections must finish in the past, span at most 24 hours and avoid overlaps.
+- Each employee starts with **20 calendar days**. The balance is a running total managed by HR. Both endpoints count, including holidays and weekends. There is no automatic annual reset. Overlapping pending or approved requests are blocked. Approval deducts days atomically. Rejection leaves the balance unchanged.
+- The reports grant allows downloads of attendance, leave applications including reasons, and balances. Grant it only to authorized HR staff. Access events and audited changes are recorded from V2 onward.
 
-- **Docker Compose test:** PostgreSQL container, one-shot Flyway/administrator migration container, one web container. HTTP port **8080 is bound to loopback only**.
-- **KIND/Kubernetes test:** Namespace `production`, **2** app Pods, **1** PostgreSQL Pod, 2Gi PVC, stable ClusterIP Services, one-shot migration Job.
-- **Optional only:** Ingress, Metrics Server/HPA, NetworkPolicy (requires enforcing CNI), Prometheus Operator rules. Do **not** apply these without verifying prerequisites.
-- **Image:** `nexora-app:1.0.0`; multi-stage Maven → Tomcat, non-root UID 10001.
-- **Database:** `userdb`; application connects as restricted `nexora_user`. Database admin is used only by migrations/initialization.
-
-## 3. Repository layout
+## Architecture
 
 ```text
-.
-├── pom.xml                       # Maven Java 21 WAR and tests
-├── Dockerfile                    # Multi-stage build, non-root Tomcat
-├── compose.yaml                  # Fast local Docker end-to-end demo
-├── .env.example                  # Credential template (copy to .env)
-├── Jenkinsfile                   # Build, test and image verification
-├── .github/workflows/ci.yml      # GitHub Actions checks
-├── database/init.sql             # First-time PostgreSQL role creation
-├── src/
-│   ├── main/java/com/nexora/
-│   │   ├── config/               # HikariCP, Flyway bootstrap, lifecycle
-│   │   ├── controller/           # Auth and user CRUD/settings Servlets
-│   │   ├── service/              # Business logic, database sessions
-│   │   ├── dao/                  # JDBC prepared SQL statements
-│   │   ├── model/                # User model
-│   │   ├── filter/               # Authentication and CSRF
-│   │   ├── util/                 # Validation and BCrypt
-│   │   └── health/               # Health endpoints
-│   ├── main/resources/           # Logback and Flyway SQL
-│   ├── main/webapp/              # JSP views, CSS and JavaScript
-│   └── test/java/                # Unit and opt-in DB integration tests
-├── kubernetes/                   # Namespace, Secrets template, PVC, Deployments,
-│                                # Services, migration Job, policies, scaling
-├── scripts/                      # Build/load, deploy, verify, HTTP smoke test
-├── monitoring/                   # PrometheusRule alerts
-└── docs/                         # Architecture, deployment, troubleshooting
+Browser → Tomcat / JSP
+          CSRF and authentication filters
+          AuthServlet and UserServlet
+          Access · Directory · Timekeeping · Leave · Reports
+          JDBC / HikariCP → PostgreSQL
+                              ↑
+                    Flyway bootstrap job
 ```
 
-## 4. Prerequisites
+The application runs as UID/GID 10001 with the restricted database role `nexora_user`. The separate migration process runs Flyway and creates the first administrator if absent. Only the database and migration containers receive database administrator credentials. Sessions use random tokens with hashed values shared through PostgreSQL, so web replicas need no sticky sessions. Passwords use BCrypt. Forms use CSRF tokens and HttpOnly, SameSite cookies.
 
-**For the quick Docker Compose path (recommended first):**
+- `src/main/java/com/nexora` contains controllers, access policy, services, DAO, validation, configuration and health checks.
+- `src/main/webapp/WEB-INF/views` holds protected JSPs and shared navigation. Static assets live under `assets`.
+- `src/main/resources/db/migration` contains immutable Flyway migrations. `database/init.sql` sets up the restricted role on a fresh PostgreSQL volume.
+- `scripts`, `kubernetes` and `monitoring` contain automation, cluster resources and optional alerts.
 
-- Linux host, Docker Engine **with Compose v2 plugin** (`docker compose version`).
-- Git; internet access to Docker Hub and Maven Central.
-- Recommended for an isolated demo: at least **2 vCPUs**, **4 GiB RAM**, and **10 GiB free disk**. More capacity may be needed with an existing busy KIND cluster. Your EC2 host must already be running; EC2 charges may apply.
-- No host Java, Maven or PostgreSQL installation is needed: the image builder compiles the WAR.
+See [Architecture](docs/architecture.md) for networking, persistence and deployment boundaries.
 
-**For Kubernetes:**
+## Installation
 
-- Docker, `kind`, `kubectl`, an operational KIND cluster and a **working default StorageClass**.
-- Existing cluster context may be `kind-pruthviraj-kind-cluster`. Set `KIND_CLUSTER` and `EXPECTED_CONTEXT` explicitly if different.
-- Optional extensions need their own controllers/operators, metrics APIs, and capacity.
+### Prerequisites
 
-Official installation guides:
-- [Install Docker Engine on Ubuntu](https://docs.docker.com/engine/install/ubuntu/)
-- [Install Docker Compose plugin](https://docs.docker.com/compose/install/linux/)
-- [Install KIND](https://kind.sigs.k8s.io/docs/user/quick-start/)
-- [Install kubectl](https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/)
+- Git, Docker Engine with BuildKit and Compose v2, access to Docker Hub and Maven Central. Allow at least 4 GiB RAM and 10 GiB free disk. The Docker VFS driver may require considerably more space.
+- For local Java builds use a full JDK 21 and Maven 3.9. Docker builds include both.
+- For automated integration tests install Bash, curl, OpenSSL and Python 3.9 or newer.
+- For Kubernetes use kubectl, KIND and an available default StorageClass.
 
-## 5. Quick start — Docker Compose (first end-to-end test)
-
-**A. Clone the completed branch** (until the PR is merged into `main`):
+### Start with Docker Compose
 
 ```bash
-git clone -b feature/nexora-complete-lab https://github.com/Pruthviraj7733/user-managment-site.git
+git clone --branch main https://github.com/Pruthviraj7733/user-managment-site.git
 cd user-managment-site
-```
-
-If already cloned, do not overwrite uncommitted files. Back them up or use a **separate directory** for this branch.
-
-**B. Set local-only credentials:**
-
-```bash
+chmod a+r database/init.sql
 umask 077
 cp .env.example .env
-chmod 600 .env
-vi .env
 ```
 
-Set unique strong values for `POSTGRES_PASSWORD`, `DB_PASSWORD` and `ADMIN_PASSWORD` (at least 12 characters for the admin login), plus your `ADMIN_EMAIL`. The two DB passwords **must be different**. Do not use spaces around `=`. Never commit `.env`.
-
-**C. Build and start the database, migration and web containers:**
+On first installation, replace all four values in `.env`. Use distinct, strong database passwords and a valid administrator email. The administrator password must contain at least 12 characters and at most 72 UTF-8 bytes. Generate random passwords with `openssl rand -hex 24`. Keep real credentials out of Git.
 
 ```bash
 docker compose config --quiet
-docker compose up -d --build
+docker compose up -d --build --wait
 docker compose ps -a
+docker compose logs --tail=60 migrate
+bash scripts/smoke-test.sh
 ```
 
-The one-shot `migrate` service should finish **Exited (0)**. The `db` and `web` services should be running/healthy. First startup may require pulling images and dependencies.
+Open [Nexora HRMS](http://127.0.0.1:8080/login). Use `HTTP_PORT=18080` in `.env` for a different loopback port. The migration service should exit with code 0. The database and web services stay healthy. Use `docker compose down` to stop services while retaining the volume.
 
-**D. Check health and logs:**
+### Upgrade an existing installation
+
+Keep the **same Compose project name, volume and credentials**, or the existing Kubernetes PVC and Secret. Keep V1 unchanged. The V2 migration extends the existing users table, adds HRMS tables and preserves users, password hashes and active sessions. The original `ADMIN_EMAIL` is looked up without resetting its password. A new email may create another administrator.
+
+Run the Compose build and startup commands above from the original project directory. Inspect migration logs before allowing traffic. For Kubernetes, run the migration Job before serving the new image. Never remove the database volume, delete the PVC, reset Flyway history or edit an applied migration to resolve an upgrade problem. The supplied upgrade path assumes a Flyway-managed V1 schema. Baseline and clean are disabled.
+
+## Build and test
 
 ```bash
-docker compose logs --tail=80 migrate
-docker compose logs --tail=80 web
-curl -fsS http://127.0.0.1:8080/health/live
-curl -fsS http://127.0.0.1:8080/health/ready
-curl -fsS http://127.0.0.1:8080/login | grep 'Welcome back'
+java -version
+mvn -B -ntp clean verify
+docker build -t nexora-app:2.0.0 .
+docker run --rm --entrypoint id nexora-app:2.0.0
+bash scripts/ci-test.sh nexora-app:2.0.0
 ```
 
-Expected: `UP`, `READY`, and an HTML login page. These are intended results, not a claim that the checks have already passed on your machine.
+Maven compiles Java, runs JUnit and creates `target/nexora.war`. The default Docker build runs Maven inside a builder stage. After a successful local `clean verify`, reuse the exploded WAR with `docker build --build-arg ARTIFACT=verified -t nexora-app:2.0.0 .`. The runtime deploys it at the root context.
 
-**E. Browser access:**
+The CI script generates temporary credentials, starts an isolated Compose project on a dynamic port, runs health checks, the existing login/CRUD suite and the HRMS end-to-end suite, then removes only that project's containers and volumes. Both GitHub Actions and Jenkins invoke the script. The HRMS test changes permissions and creates disposable records. **Never run it against a shared deployment.**
 
-- On the Docker host: [http://localhost:8080](http://localhost:8080)
-- If Docker runs on an EC2 instance, use **SSH local forwarding** from your laptop:
+To include the two guarded JDBC tests, create a disposable PostgreSQL database named `userdb_test` with a migration-capable test owner. Export its `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, plus disposable `ADMIN_EMAIL` and `ADMIN_PASSWORD`. From the repository root after packaging, run
 
 ```bash
-ssh -i YOUR_KEY.pem -L 8080:127.0.0.1:8080 ubuntu@EC2_PUBLIC_IP
+export DB_NAME=userdb_test
+java -cp 'target/nexora/WEB-INF/classes:target/nexora/WEB-INF/lib/*' com.nexora.config.Bootstrap
+RUN_DB_TESTS=true mvn -B -ntp clean verify
 ```
 
-Then open `http://localhost:8080` on the laptop. Keep the SSH session open. **Do not** expose port 8080 publicly, especially with `COOKIE_SECURE=false`.
+## Kubernetes deployment
 
-Sign in with `ADMIN_EMAIL` / `ADMIN_PASSWORD` from your local `.env`. Test creating, editing, deactivating and deleting a sample user; then sign in as a standard user and verify admin routes are forbidden.
-
-**Stop the demo (preserves data):** `docker compose down`.
-
-**Delete demo database data (DESTRUCTIVE):** `docker compose down -v`. Do this only for disposable lab data.
-
-**IMPORTANT:** `database/init.sql` runs **only when PostgreSQL initializes a fresh volume**. Changing `.env` DB passwords later does not change existing database credentials. Do not delete a real data volume to “fix” a password.
-
-## 6. Kubernetes / KIND deployment
-
-Start only after the Docker Compose test passes.
-
-**A. Inspect your cluster and avoid collisions in the shared `production` namespace:**
+Use a dedicated KIND cluster. Defaults are cluster `pruthviraj-kind-cluster`, context `kind-pruthviraj-kind-cluster` and namespace `production`. Confirm the active context and storage class. On first deployment copy `kubernetes/secret.example.yaml` to the ignored `kubernetes/secret.yaml`, set permissions to 600 and replace the placeholders.
 
 ```bash
 kubectl config current-context
-kubectl get nodes -o wide
 kubectl get storageclass
-kubectl get deploy,pods,svc,pvc -n production
-docker info
-df -h /
-free -h
-```
-
-The manifests use resource names `postgres`, `postgres-pvc`, `postgres-service`, `nexora-app`, `nexora-service`, etc. The deployment script **refuses to overwrite an unrelated existing PostgreSQL Deployment**. Check other possible resource-name conflicts manually. KIND's default network provider may not enforce NetworkPolicies.
-
-**B. Build and load the image into KIND** (this runs the Maven unit tests):
-
-```bash
 bash scripts/build.sh
-```
-
-Override cluster name if needed: `KIND_CLUSTER=mycluster bash scripts/build.sh`.
-
-**C. Prepare the Kubernetes Secret:**
-
-```bash
-umask 077
-cp kubernetes/secret.example.yaml kubernetes/secret.yaml
-chmod 600 kubernetes/secret.yaml
-vi kubernetes/secret.yaml
-git check-ignore kubernetes/secret.yaml
-```
-
-Replace all `REPLACE_WITH_...` values. **Do not put real passwords in `secret.example.yaml` or Git history**. For public production systems use a secrets manager and encrypted storage; basic Kubernetes Secret objects are not an external secrets vault.
-
-**D. Deploy in dependency order:**
-
-```bash
 bash scripts/deploy.sh
 bash scripts/verify.sh
-```
-
-This runs: Namespace → ConfigMap/Secret/init SQL ConfigMap → PVC → PostgreSQL → Flyway migration and administrator setup → restricted app role → Java Deployment (two Pods) → PDB → status verification. Existing PVC data is preserved.
-
-**E. Use Kubernetes port-forward:**
-
-```bash
 kubectl port-forward --address 127.0.0.1 -n production svc/nexora-service 8080:80
 ```
 
-Test in another terminal: `curl -fsS http://127.0.0.1:8080/health/ready`. Use the same SSH tunnel as above if KIND is on a remote EC2 host. Stop any Docker Compose web service first if it already occupies host port 8080.
+The scripts load the image into KIND, provision PostgreSQL and persistent storage, run migrations and roll out two web replicas. Keep the migration and web image tags identical. For a remote cluster, publish an immutable tag to your registry and update both image references. A Deployment rollback leaves the schema in place. Check release compatibility first.
 
-**F. Useful operations:**
+The provided HTTP settings are for loopback use. Before exposing the service, terminate TLS, set `COOKIE_SECURE=true`, configure secret management, login rate limits, access to reports, retention and database recovery. PostgreSQL runs as a single instance. HPA, network policy, ingress and Prometheus rules need their respective controllers or supporting infrastructure. See the [deployment runbook](docs/deployment.md).
 
-```bash
-kubectl get pods -n production -o wide
-kubectl get svc,ep,pvc -n production
-kubectl logs -n production deploy/nexora-app --tail=100
-kubectl logs -n production job/nexora-migration
-kubectl rollout status -n production deployment/nexora-app
-kubectl rollout history -n production deployment/nexora-app
-```
+## Troubleshooting
 
-## 7. Testing checklist
+| Symptom | Check |
+| --- | --- |
+| Migration fails | Inspect `docker compose logs db migrate` or `kubectl logs -n production job/nexora-migration`. Check existing passwords, Flyway checksums and privileges. |
+| Missing `nexora_user` | Confirm the database process could read `database/init.sql` during initial setup. On an already initialized volume, have the database owner provision missing grants. Restarting alone skips init scripts. |
+| Login returns 401 or loops | Verify email, active status, original bootstrap password, cookie settings and HTTPS. Changing environment variables does not reset stored passwords. |
+| Request returns 403 | Check assigned role and grants. Reload the form after login to refresh its CSRF token. |
+| Readiness returns 503 | Verify database connectivity, migration completion and access to `role_permissions`. Liveness only checks Tomcat. |
+| Image or JSP fails | Verify JDK 21, Maven output, disk capacity, Tomcat logs and read permissions on build inputs. |
 
-- [ ] Maven `clean verify` succeeds and unit tests pass.
-- [ ] Docker image builds and runs as UID **10001**.
-- [ ] PostgreSQL initializes a fresh volume; migration Job exits zero.
-- [ ] `/health/live` returns 200 `UP`; `/health/ready` returns 200 `READY`.
-- [ ] Initial admin can log in; invalid password is rejected.
-- [ ] Admin can create, edit, disable and delete a sample account.
-- [ ] Deactivated account cannot log in or use old sessions.
-- [ ] Standard USER receives HTTP 403 on `/users`.
-- [ ] CSRF-protected POST without a token returns HTTP 403.
-- [ ] Changing password invalidates active sessions.
-- [ ] Both Kubernetes Java Pods are ready and answer health requests.
-- [ ] Data survives Java Pod recreation and PostgreSQL Pod recreation with retained PVC.
-- [ ] A user can remain logged in when traffic switches between Java Pods (shared DB sessions).
-- [ ] Rolling update and rollback succeed.
-
-**Database integration tests** are guarded by `RUN_DB_TESTS=true` **and** require `DB_NAME=userdb_test`. They must not run against the production database.
-
-## 8. Monitoring, CI/CD and security
-
-- **Jenkins:** `Jenkinsfile` checks out, builds/tests WAR, archives artifact, builds Docker image and verifies non-root UID; registry push and cluster deployment are deliberately excluded until registry/IAM credentials and approvals are configured.
-- **GitHub Actions:** `.github/workflows/ci.yml` validates Maven and Docker builds for pull requests/pushes when Actions is enabled.
-- **Prometheus:** `monitoring/prometheus-rules.yaml` requires Prometheus Operator/CRD and kube-state-metrics. Application request metrics require further instrumentation.
-- **HPA:** optional; requires Metrics Server. **PDB:** protects eligible voluntary evictions, not node crashes.
-- **NetworkPolicy:** optional; only effective when the CNI enforces it. Confirm DNS and traffic before enabling.
-- **TLS:** not configured by default; local HTTP on 127.0.0.1 is for learning. Set `COOKIE_SECURE=true` and terminate HTTPS before internet exposure.
-
-## 9. Limitations before real production
-
-This lab deliberately uses **one PostgreSQL instance**, with no high-availability standby, backup automation or restore validation. It also lacks login rate limiting, comprehensive audit trails, full transactional administrator invariants, container image signing, secret rotation, penetration testing and load testing. Do not treat the label `production` as proof of production readiness.
-
-For more detail see [Architecture](docs/architecture.md), [Deployment Guide](docs/deployment.md) and [Troubleshooting](docs/troubleshooting.md).
+More diagnostics are in [Troubleshooting](docs/troubleshooting.md).

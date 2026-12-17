@@ -43,7 +43,7 @@ spec:
               app: nexora
       containers:
         - name: nexora
-          image: nexora-app:1.0.0
+          image: nexora-app:2.0.0
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

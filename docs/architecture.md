@@ -1,11 +1,6 @@
-# Nexora — Architecture and Request Flows
+# Nexora HRMS — Architecture and Request Flows
 
-## Fundamentals: what, why, when, how
-
-**What:** A three-tier Java user management web application (presentation, business logic, persistence).  
-**Why:** Learn real deployment boundaries, security basics, stateful-vs-stateless separation and Kubernetes operations.  
-**When:** Docker Compose for local validation; KIND for container orchestration labs; managed PostgreSQL/EKS for future HA design.  
-**How:** JSP/Tomcat → Servlets and Services → JDBC/HikariCP → PostgreSQL with independently deployed runtime containers.
+The three portals share Tomcat controllers, a PostgreSQL connection pool and database-backed sessions. The same WAR runs on Compose and Kubernetes.
 
 ## Component map
 
@@ -13,8 +8,8 @@
 |---|---|---|
 | Presentation | JSP, JSTL, HTML, CSS, JS | Browser views, search/filter, client-side CSV |
 | Application | Tomcat 10.1, Servlet 6, Auth and CSRF filters | HTTP endpoint routing, login, authorization |
-| Business | UserService, AuthService, validation, BCrypt | User lifecycle, secure password storage, session checks |
-| Persistence | UserDAO, HikariCP, JDBC, PostgreSQL 17 | Parameterized SQL, users and shared sessions |
+| Business | Access, Directory, Timekeeping, Leave, Reports, UserService, AuthService | User lifecycle, secure password storage, session checks |
+| Persistence | UserDAO, Sql, HikariCP, JDBC, PostgreSQL 17 | Parameterized SQL, users and shared sessions |
 | Schema management | Flyway + Bootstrap Job | Idempotent versioned migrations and first administrator |
 | Runtime | Docker/Compose, Kubernetes/Kind | Immutable image, self-healing, rollout and Services |
 | Monitoring | Logback stdout, readiness/liveness, optional PrometheusRule | Reliability and visibility |
@@ -24,8 +19,8 @@
 1. GET `/login`: CSRF filter issues a 256-bit token cookie and injects the token into the JSP form.
 2. POST `/login`: CSRF filter validates token; AuthService normalizes email and verifies BCrypt against PostgreSQL.
 3. Successful login: a distinct random 256-bit session token is issued via HttpOnly, SameSite=Strict cookie. Only its SHA-256 hash is saved in `login_sessions`.
-4. Every protected request checks database-backed session expiry and current account status, then applies ADMIN authorization for `/users*`.
-5. Logout deletes the session row. Password change removes all rows for that user.
+4. Every protected request checks database-backed session expiry and current account status, then applies the Access policy for the exact route and method. Employee requests use the authenticated user ID. HR mutations lock and verify the target employee before a write.
+5. Logout deletes the session row. Changes to status, role or password revoke sessions through a trigger. Session events remain available after deletion.
 6. Either application replica can authenticate a session because state is in shared PostgreSQL.
 
 **Cookie security:** `COOKIE_SECURE=false` is for private HTTP loopback testing only. For HTTPS, use `COOKIE_SECURE=true`. TLS proxy configuration and rate limiting are necessary for internet traffic.
@@ -73,6 +68,14 @@ Optional: Ingress / Gateway + TLS (not required for lab)
 
 Flyway creates the schema as PostgreSQL administrator in a one-shot migration Job. PostgreSQL initialization SQL creates a restricted `nexora_user` with default DML/sequence grants for migrated tables. PostgreSQL initialization executes **only when the data directory is empty**. Later schema changes require new Flyway files.
 
+### HRMS migration
+
+V2 adds profile and reporting fields to users, including foreign keys to departments and designations. Reporting lines are checked recursively before assignment. Employee roles share one permissions policy for both USER and EMPLOYEE. The role_permissions table controls individual capabilities. Administrators retain fixed control of account and permission management.
+
+Each mutation and its audit entry share a JDBC transaction. Employee row locks serialize overlapping leave requests and balance decisions. The pending-state condition prevents a second approval. Attendance uses one unique row per employee and UTC work date, with a partial index to prevent concurrent open shifts.
+
+The access_events table records successful logins and session removal. Expired sessions are recorded when cleaned up at a later successful login. The audit_log table identifies the actor and affected records without storing passwords or tokens. Deactivated accounts keep linked histories. Permanent deletion removes the account link from leave and attendance while retaining numeric actor IDs in the event logs.
+
 ## Security boundary
 
 - Application runtime: UID/GID 10001, `allowPrivilegeEscalation=false`, dropped Linux capabilities, no Kubernetes API token.
@@ -82,4 +85,4 @@ Flyway creates the schema as PostgreSQL administrator in a one-shot migration Jo
 
 ## Required production upgrades
 
-Managed/HA PostgreSQL with backups and point-in-time recovery; TLS and secure cookies; login throttling; audit logging; secrets manager; external app monitoring and tracing; automated image scanning/signing; integration and browser tests; high-availability planning, capacity tests and migration rollback procedures.
+Plan managed PostgreSQL failover and recovery, TLS, secure cookies, login throttling, retention of audit events and personnel data, external secret management, metrics, tracing, image scanning, capacity tests and migration rollback procedures.

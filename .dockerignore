@@ -23,3 +23,8 @@ monitoring
 database
 README.md
 Jenkinsfile
+
+!target/
+target/*
+!target/nexora/
+!target/nexora/**

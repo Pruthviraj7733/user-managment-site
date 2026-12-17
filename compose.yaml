@@ -12,14 +12,14 @@ services:
       - pgdata:/var/lib/postgresql/data
       - ./database/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
     healthcheck:
-      test: ["CMD-SHELL","pg_isready -U postgres -d userdb"]
+      test: ["CMD-SHELL","pg_isready -h 127.0.0.1 -U postgres -d userdb"]
       interval: 5s
       timeout: 3s
       retries: 30
     restart: unless-stopped
   migrate:
     build: .
-    image: nexora-app:1.0.0
+    image: ${APP_IMAGE:-nexora-app:2.0.0}
     command: ["java","-Xms64m","-Xmx256m","-cp","/opt/nexora/WEB-INF/classes:/opt/nexora/WEB-INF/lib/*","com.nexora.config.Bootstrap"]
     environment:
       DB_HOST: db
@@ -34,7 +34,7 @@ services:
         condition: service_healthy
     restart: "no"
   web:
-    image: nexora-app:1.0.0
+    image: ${APP_IMAGE:-nexora-app:2.0.0}
     environment:
       DB_HOST: db
       DB_PORT: "5432"
@@ -45,7 +45,7 @@ services:
       LOG_LEVEL: INFO
       JAVA_OPTS: "-Xms128m -Xmx256m -XX:+ExitOnOutOfMemoryError"
     ports:
-      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:${HTTP_PORT:-8080}:8080"
     depends_on:
       migrate:
         condition: service_completed_successfully

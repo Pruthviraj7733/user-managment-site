@@ -27,7 +27,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: migration
-          image: nexora-app:1.0.0
+          image: nexora-app:2.0.0
           imagePullPolicy: IfNotPresent
           command: ["java"]
           args:

@@ -9,7 +9,7 @@
 ```bash
 docker compose ps -a
 docker compose logs --tail=100 db migrate web
-docker image inspect nexora-app:1.0.0
+docker image inspect nexora-app:2.0.0
 kubectl config current-context
 kubectl get pods,deploy,svc,pvc -n production -o wide
 kubectl get events -n production --sort-by=.lastTimestamp
@@ -18,13 +18,13 @@ kubectl get endpointslices -n production
 
 ## Docker build fails
 
-- `unzip: not found` / exit **127**: Docker runtime image is missing `unzip`. Verify `apt-get install ... unzip` in the Tomcat stage; rebuild.
-- `COPY --from=builder ... nexora.war` fails: verify Maven `finalName=nexora`, Java compilation and tests.
+- The default build uses the Maven builder stage. For `ARTIFACT=verified` first run `mvn clean verify` and confirm `target/nexora/WEB-INF/classes` exists.
+- Check that the runtime base contains Java 21, Tomcat 10.1 and curl.
 - Maven dependency resolution: check DNS, Maven Central access and exact dependency versions.
 - Disk/memory: `df -h /`, `free -h`, `docker system df`; avoid indiscriminate volume deletion.
 
 ```bash
-docker build --progress=plain -t nexora-app:1.0.0 .
+docker build --progress=plain -t nexora-app:2.0.0 .
 ```
 
 ## Docker Compose migration fails
@@ -55,7 +55,7 @@ Look for insufficient CPU/memory, missing default StorageClass, volume binding, 
 
 ```bash
 docker images nexora-app
-kind load docker-image nexora-app:1.0.0 --name pruthviraj-kind-cluster
+kind load docker-image nexora-app:2.0.0 --name pruthviraj-kind-cluster
 kubectl describe pod POD_NAME -n production
 ```
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-IMAGE_TAG="${IMAGE_TAG:-1.0.0}"
+IMAGE_TAG="${IMAGE_TAG:-2.0.0}"
 KIND_CLUSTER="${KIND_CLUSTER:-pruthviraj-kind-cluster}"
 for cmd in docker kind; do command -v "$cmd" >/dev/null || { echo "Missing dependency: $cmd" >&2; exit 1; }; done
 docker info >/dev/null
