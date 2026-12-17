@@ -17,6 +17,7 @@ public final class DatabaseConnection {
         HikariConfig config = new HikariConfig();
         config.setPoolName("NexoraPool");
         config.setJdbcUrl("jdbc:postgresql://" + host + ":" + port + "/" + database + "?connectTimeout=5&socketTimeout=30&tcpKeepAlive=true");
+        config.setDriverClassName("org.postgresql.Driver");
         config.setUsername(required("DB_USER"));
         config.setPassword(required("DB_PASSWORD"));
         config.setMaximumPoolSize(5);
