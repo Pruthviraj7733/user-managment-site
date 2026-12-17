@@ -1,0 +1,60 @@
+# Docker-only 3-tier local lab: PostgreSQL -> Flyway migration -> Tomcat UI.
+# The application is bound only to 127.0.0.1. Do not expose HTTP publicly.
+services:
+  db:
+    image: postgres:17-bookworm
+    environment:
+      POSTGRES_DB: userdb
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      DB_APP_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./database/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U postgres -d userdb"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+  migrate:
+    build: .
+    image: nexora-app:1.0.0
+    command: ["java","-Xms64m","-Xmx256m","-cp","/opt/nexora/WEB-INF/classes:/opt/nexora/WEB-INF/lib/*","com.nexora.config.Bootstrap"]
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: userdb
+      DB_USER: postgres
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:?Set ADMIN_EMAIL in .env}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+  web:
+    image: nexora-app:1.0.0
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: userdb
+      DB_USER: nexora_user
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      COOKIE_SECURE: "false"
+      LOG_LEVEL: INFO
+      JAVA_OPTS: "-Xms128m -Xmx256m -XX:+ExitOnOutOfMemoryError"
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD","curl","-fsS","http://127.0.0.1:8080/health/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+volumes:
+  pgdata:

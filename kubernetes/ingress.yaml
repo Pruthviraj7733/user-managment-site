@@ -1,0 +1,20 @@
+# OPTIONAL. For the private HTTP lab, use loopback port-forward instead.
+# For public exposure configure a maintained Ingress/Gateway controller and HTTPS.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: nexora-ingress
+  namespace: production
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: nexora.example.test
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: nexora-service
+                port:
+                  number: 80

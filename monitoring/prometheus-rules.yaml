@@ -1,0 +1,36 @@
+# Optional Prometheus Operator resource. Requires kube-state-metrics and an appropriate rule selector.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: nexora-alerts
+  namespace: production
+  labels:
+    app: nexora
+spec:
+  groups:
+    - name: nexora.availability
+      rules:
+        - alert: NexoraApplicationNoReadyPods
+          expr: kube_deployment_status_replicas_available{namespace="production",deployment="nexora-app"} == 0
+          for: 2m
+          labels: {severity: critical}
+          annotations:
+            summary: "Nexora application has no available replicas"
+        - alert: NexoraApplicationReplicasReduced
+          expr: kube_deployment_status_replicas_available{namespace="production",deployment="nexora-app"} < kube_deployment_spec_replicas{namespace="production",deployment="nexora-app"}
+          for: 5m
+          labels: {severity: warning}
+          annotations:
+            summary: "Nexora has fewer available replicas than desired"
+        - alert: NexoraDatabaseUnavailable
+          expr: kube_deployment_status_replicas_available{namespace="production",deployment="postgres"} == 0
+          for: 2m
+          labels: {severity: critical}
+          annotations:
+            summary: "Nexora database is unavailable"
+        - alert: NexoraFrequentRestarts
+          expr: increase(kube_pod_container_status_restarts_total{namespace="production",container=~"nexora|postgres"}[15m]) >= 3
+          for: 2m
+          labels: {severity: warning}
+          annotations:
+            summary: "Nexora container restarted at least three times"
