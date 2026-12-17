@@ -1,0 +1,15 @@
+<%@ page contentType="text/html;charset=UTF-8" %>
+<%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Users | Nexora</title><link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/style.css"><script defer src="${pageContext.request.contextPath}/assets/js/app.js"></script></head>
+<body><header class="topbar"><a class="brand" href="${pageContext.request.contextPath}/dashboard"><span class="brand-icon">N</span> NEXORA</a><nav><a href="${pageContext.request.contextPath}/dashboard">Dashboard</a><a class="active" href="${pageContext.request.contextPath}/users">Users</a><a href="${pageContext.request.contextPath}/settings">Settings</a><form method="post" action="${pageContext.request.contextPath}/logout"><input type="hidden" name="csrf" value="${csrf}"><button class="link-button">Sign out</button></form></nav></header>
+<main class="content"><div class="page-head"><div><p class="eyebrow">ACCESS MANAGEMENT</p><h1>Team members</h1><p class="muted">Manage users, roles and account status.</p></div><a class="button primary" href="${pageContext.request.contextPath}/users/create">+ Add user</a></div>
+<section class="panel"><div class="filters">
+<label class="sr-only" for="userSearch">Search</label><input id="userSearch" placeholder="Search name or email">
+<label class="sr-only" for="roleFilter">Role</label><select id="roleFilter"><option value="">All roles</option><option value="ADMIN">Administrator</option><option value="USER">User</option></select>
+<label class="sr-only" for="statusFilter">Status</label><select id="statusFilter"><option value="">All statuses</option><option value="ACTIVE">Active</option><option value="INACTIVE">Inactive</option></select>
+<button type="button" id="exportCsv" class="button secondary">Export CSV</button></div>
+<div class="table-wrap"><table id="usersTable"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Created</th><th>Actions</th></tr></thead><tbody>
+<c:forEach var="user" items="${users}">
+<tr data-user-row data-role="${user.role}" data-status="${user.status}"><td><strong><c:out value="${user.name}"/></strong></td><td><c:out value="${user.email}"/></td><td><c:out value="${user.role}"/></td><td><span class="pill ${user.active ? 'green' : 'gray'}"><c:out value="${user.status}"/></span></td><td><c:out value="${user.createdAt}"/></td>
+<td><c:if test="${user.id ne currentUser.id}"><a href="${pageContext.request.contextPath}/users/edit?id=${user.id}">Edit</a><form class="inline delete-form" method="post" action="${pageContext.request.contextPath}/users/delete"><input type="hidden" name="csrf" value="${csrf}"><input type="hidden" name="id" value="${user.id}"><button class="link-button danger" type="submit">Delete</button></form></c:if><c:if test="${user.id eq currentUser.id}"><span class="muted">Your account</span></c:if></td></tr>
+</c:forEach></tbody></table></div><p id="emptyState" class="muted" hidden>No matching users found.</p><p id="resultCount" class="hint"></p></section></main></body></html>
